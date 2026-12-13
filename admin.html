@@ -1,1 +1,68 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Painel | Barbearia Prime</title><link rel="stylesheet" href="style.css"></head><body><header><a class="logo" href="index.html">✂ BARBEARIA <span>PRIME</span></a><nav><a href="index.html">Ver site</a><a href="agendamento.html" class="btn">Novo agendamento</a></nav></header><section class="page-head"><div class="eyebrow">Controle de agenda</div><h1 class="heading">PAINEL DO <span class="gold">BARBEIRO</span></h1><p class="sub">Os horários são reservados automaticamente, sem confirmação manual.</p></section><main class="admin-wrap"><div class="notice">⚠ Painel demonstrativo, sem senha e sem sincronização entre dispositivos. Para clientes reais, é necessário banco de dados e login protegido.</div><div class="stats"><div class="stat"><strong id="total">0</strong><small>Reservas registradas</small></div><div class="stat"><strong id="pendentes">0</strong><small>Reservas ativas</small></div><div class="stat"><strong id="confirmados">0</strong><small>Canceladas</small></div></div><div class="toolbar"><h2 class="heading" style="font-size:40px;margin:18px 0">AGENDA <span class="gold">DE ATENDIMENTOS</span></h2><button class="btn btn-outline" onclick="renderAdmin()">Atualizar lista</button></div><div id="agenda"></div></main><footer>BARBEARIA PRIME · Painel de demonstração</footer><script src="app.js"></script></body></html>
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f7dce8"><title>Painel CredNova</title>
+<style>
+:root{--pink:#e84d91;--ink:#251a22;--muted:#74636d;--paper:#fffafd;--line:#f0dce6;--dark:#21151d}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif}.wrap{width:min(1100px,calc(100% - 32px));margin:35px auto}.brand{font-size:24px;font-weight:900;margin-bottom:5px}.muted{color:var(--muted)}.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:24px;box-shadow:0 12px 35px #4a243a0b}.login{max-width:440px;margin:10vh auto}.field{margin:15px 0}label{display:block;font-weight:750;margin-bottom:6px}input{width:100%;padding:13px;border:1px solid #e5d5de;border-radius:10px;font:inherit}button{border:0;border-radius:11px;background:var(--pink);color:white;padding:12px 17px;font-weight:850;font:inherit;cursor:pointer}button.secondary{background:var(--dark)}button:disabled{opacity:.55;cursor:wait}.status{margin-top:14px;color:var(--muted);font-size:13px;white-space:pre-wrap}.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:24px 0}.tools{display:flex;gap:10px;flex-wrap:wrap}.tools input{width:min(300px,70vw)}.tablewrap{overflow:auto;background:white;border:1px solid var(--line);border-radius:15px}table{width:100%;border-collapse:collapse;min-width:850px}th,td{text-align:left;padding:12px 14px;border-bottom:1px solid var(--line);font-size:13px}th{background:#fff4f9;color:#75445d}tr:last-child td{border:0}.pill{display:inline-block;background:#f7dce8;border-radius:99px;padding:3px 8px;font-size:11px}.hidden{display:none}.topnote{font-size:13px;color:var(--muted)}@media(max-width:600px){.wrap{margin:20px auto}.card{padding:18px}}
+</style>
+</head>
+<body>
+<main class="wrap">
+ <div class="brand">CredNova <span class="muted">/ Painel administrativo</span></div>
+ <p class="topnote">Acesso restrito ao e-mail autorizado. Os dados dos interessados são confidenciais.</p>
+ <section id="login" class="card login">
+  <h2>Entrar no painel</h2>
+  <p class="muted">Informe seu e-mail. Enviaremos um link seguro de acesso, sem necessidade de criar senha.</p>
+  <form id="loginForm"><div class="field"><label for="email">E-mail administrativo</label><input id="email" type="email" autocomplete="email" required value="michellewanessa35@gmail.com"></div><button id="send" type="submit">Enviar link de acesso</button></form>
+  <div id="loginStatus" class="status"></div>
+ </section>
+ <section id="dashboard" class="hidden">
+  <div class="bar"><div><h2 style="margin:0">Interessados cadastrados</h2><div class="muted" id="count">Carregando...</div></div><div class="tools"><input id="search" placeholder="Buscar nome, telefone ou cidade"><button id="refresh" class="secondary">Atualizar</button><button id="csv">Exportar CSV</button><button id="logout" class="secondary">Sair</button></div></div>
+  <div class="tablewrap"><table><thead><tr><th>Data</th><th>Nome</th><th>WhatsApp</th><th>E-mail</th><th>Cidade/UF</th><th>Valor consultado</th><th>Status</th></tr></thead><tbody id="rows"><tr><td colspan="7">Carregando...</td></tr></tbody></table></div>
+  <p class="topnote">Exporte somente quando necessário e mantenha o arquivo protegido. Não solicite CPF, senhas ou dados bancários por este painel.</p>
+ </section>
+</main>
+<script type="module">
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+const supabase = createClient("https://feajmkfmdqvtupzfrnvq.supabase.co","sb_publishable_tcxsFrngwB2CDtPMOuSRZw_-zDXcPZE");
+const allowed = "michellewanessa35@gmail.com";
+const $ = id => document.getElementById(id);
+let leads = [];
+function showLogin(message=""){ $("login").classList.remove("hidden"); $("dashboard").classList.add("hidden"); $("loginStatus").textContent=message; }
+function showDashboard(){ $("login").classList.add("hidden"); $("dashboard").classList.remove("hidden"); }
+$("loginForm").addEventListener("submit",async e=>{
+ e.preventDefault(); const email=$("email").value.trim().toLowerCase();
+ if(email!==allowed){$("loginStatus").textContent="Este e-mail não está autorizado.";return;}
+ $("send").disabled=true; $("loginStatus").textContent="Enviando link seguro...";
+ const {error}=await supabase.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+location.pathname,shouldCreateUser:true}});
+ $("send").disabled=false;
+ $("loginStatus").textContent=error ? "Não foi possível enviar o link: "+error.message : "Link enviado! Confira sua caixa de entrada e também o spam.";
+});
+async function load(){
+ $("rows").innerHTML="<tr><td colspan='7'>Carregando...</td></tr>";
+ const {data,error}=await supabase.from("crednova_leads").select("id,created_at,name,phone,email,city,state,amount_range,status").order("created_at",{ascending:false}).limit(1000);
+ if(error){$("rows").innerHTML="<tr><td colspan='7'>Erro ao carregar. Verifique se entrou pelo link enviado ao e-mail autorizado. "+error.message+"</td></tr>";return;}
+ leads=data||[]; render();
+}
+function render(){
+ const q=$("search").value.trim().toLowerCase();
+ const filtered=leads.filter(x=>[x.name,x.phone,x.email,x.city,x.state,x.amount_range].join(" ").toLowerCase().includes(q));
+ $("count").textContent=filtered.length+" cadastro(s) exibido(s) · "+leads.length+" no total carregado";
+ $("rows").innerHTML=filtered.length?filtered.map(x=>{const d=new Date(x.created_at).toLocaleString("pt-BR");return "<tr><td>"+d+"</td><td>"+esc(x.name)+"</td><td>"+esc(x.phone)+"</td><td>"+esc(x.email||"—")+"</td><td>"+esc(x.city||"")+" / "+esc(x.state||"")+"</td><td>"+esc(x.amount_range||"—")+"</td><td><span class='pill'>"+esc(x.status||"novo")+"</span></td></tr>"}).join(""):"<tr><td colspan='7'>Nenhum cadastro encontrado.</td></tr>";
+}
+function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+$("search").addEventListener("input",render); $("refresh").addEventListener("click",load);
+$("csv").addEventListener("click",()=>{const cols=["created_at","name","phone","email","city","state","amount_range","status"];const lines=[cols.join(";"),...leads.map(x=>cols.map(k=>'"'+String(x[k]??"").replace(/"/g,'""')+'"').join(";"))];const blob=new Blob(["\ufeff"+lines.join("\r\n")],{type:"text/csv;charset=utf-8"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="crednova-cadastros.csv";a.click();URL.revokeObjectURL(a.href);});
+$("logout").addEventListener("click",async()=>{await supabase.auth.signOut();showLogin("Você saiu do painel.");});
+supabase.auth.onAuthStateChange(async(_event,session)=>{
+ const email=session?.user?.email?.toLowerCase();
+ if(session&&email===allowed){showDashboard();await load();}
+ else if(session){await supabase.auth.signOut();showLogin("Conta sem autorização para acessar este painel.");}
+ else showLogin();
+});
+const {data:{session}}=await supabase.auth.getSession();
+if(session?.user?.email?.toLowerCase()===allowed){showDashboard();await load();}
+</script>
+</body></html>
