@@ -14,9 +14,11 @@
  <p class="topnote">Acesso restrito ao e-mail autorizado. Os dados dos interessados são confidenciais.</p>
  <section id="login" class="card login">
   <h2>Entrar no painel</h2>
-  <p class="muted">Informe seu e-mail. Enviaremos um link seguro de acesso, sem necessidade de criar senha.</p>
-  <form id="loginForm"><div class="field"><label for="email">E-mail administrativo</label><input id="email" type="email" autocomplete="email" required value="michellewanessa35@gmail.com"></div><button id="send" type="submit">Enviar link de acesso</button></form>
+  <p class="muted">Entre com seu e-mail administrativo e sua senha.</p>
+  <form id="loginForm"><div class="field"><label for="email">E-mail administrativo</label><input id="email" type="email" autocomplete="username" required value="michellewanessa35@gmail.com"></div><div class="field"><label for="password">Senha</label><input id="password" type="password" autocomplete="current-password" required placeholder="Digite sua senha"></div><button id="send" type="submit">Entrar</button></form>
+  <button id="resetPassword" class="secondary" type="button" style="margin-top:12px">Criar ou recuperar senha</button>
   <div id="loginStatus" class="status"></div>
+  <form id="newPasswordForm" class="hidden"><div class="field"><label for="newPassword">Nova senha</label><input id="newPassword" type="password" autocomplete="new-password" minlength="8" required placeholder="Mínimo de 8 caracteres"></div><button type="submit">Salvar nova senha</button></form>
  </section>
  <section id="dashboard" class="hidden">
   <div class="bar"><div><h2 style="margin:0">Interessados cadastrados</h2><div class="muted" id="count">Carregando...</div></div><div class="tools"><input id="search" placeholder="Buscar nome, telefone ou cidade"><button id="refresh" class="secondary">Atualizar</button><button id="csv">Exportar CSV</button><button id="logout" class="secondary">Sair</button></div></div>
@@ -33,12 +35,28 @@ let leads = [];
 function showLogin(message=""){ $("login").classList.remove("hidden"); $("dashboard").classList.add("hidden"); $("loginStatus").textContent=message; }
 function showDashboard(){ $("login").classList.add("hidden"); $("dashboard").classList.remove("hidden"); }
 $("loginForm").addEventListener("submit",async e=>{
- e.preventDefault(); const email=$("email").value.trim().toLowerCase();
+ e.preventDefault(); const email=$("email").value.trim().toLowerCase(), password=$("password").value;
  if(email!==allowed){$("loginStatus").textContent="Este e-mail não está autorizado.";return;}
- $("send").disabled=true; $("loginStatus").textContent="Enviando link seguro...";
- const {error}=await supabase.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+location.pathname,shouldCreateUser:true}});
+ $("send").disabled=true; $("loginStatus").textContent="Verificando acesso...";
+ const {error}=await supabase.auth.signInWithPassword({email,password});
  $("send").disabled=false;
- $("loginStatus").textContent=error ? "Não foi possível enviar o link: "+error.message : "Link enviado! Confira sua caixa de entrada e também o spam.";
+ $("loginStatus").textContent=error ? "Não foi possível entrar. Confira o e-mail e a senha." : "Acesso autorizado.";
+});
+$("resetPassword").addEventListener("click",async()=>{
+ const email=$("email").value.trim().toLowerCase();
+ if(email!==allowed){$("loginStatus").textContent="Este e-mail não está autorizado.";return;}
+ $("resetPassword").disabled=true; $("loginStatus").textContent="Enviando instruções para criar ou recuperar sua senha...";
+ const {error}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
+ $("resetPassword").disabled=false;
+ $("loginStatus").textContent=error ? "Não foi possível enviar: "+error.message : "Se o e-mail estiver cadastrado, você receberá as instruções para definir sua senha.";
+});
+$("newPasswordForm").addEventListener("submit",async e=>{
+ e.preventDefault(); const password=$("newPassword").value;
+ if(password.length<8){$("loginStatus").textContent="Use pelo menos 8 caracteres.";return;}
+ const {error}=await supabase.auth.updateUser({password});
+ if(error){$("loginStatus").textContent="Não foi possível salvar a senha: "+error.message;return;}
+ $("newPasswordForm").classList.add("hidden"); $("loginStatus").textContent="Senha criada com sucesso. Agora você pode entrar com e-mail e senha.";
+ await supabase.auth.signOut();
 });
 async function load(){
  $("rows").innerHTML="<tr><td colspan='7'>Carregando...</td></tr>";
@@ -56,11 +74,17 @@ function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&l
 $("search").addEventListener("input",render); $("refresh").addEventListener("click",load);
 $("csv").addEventListener("click",()=>{const cols=["created_at","name","phone","email","city","state","amount_range","status"];const lines=[cols.join(";"),...leads.map(x=>cols.map(k=>'"'+String(x[k]??"").replace(/"/g,'""')+'"').join(";"))];const blob=new Blob(["\ufeff"+lines.join("\r\n")],{type:"text/csv;charset=utf-8"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="crednova-cadastros.csv";a.click();URL.revokeObjectURL(a.href);});
 $("logout").addEventListener("click",async()=>{await supabase.auth.signOut();showLogin("Você saiu do painel.");});
-supabase.auth.onAuthStateChange(async(_event,session)=>{
+supabase.auth.onAuthStateChange(async(event,session)=>{
+ if(event==="PASSWORD_RECOVERY" && session){
+  $("login").classList.remove("hidden"); $("dashboard").classList.add("hidden");
+  $("loginForm").classList.add("hidden"); $("resetPassword").classList.add("hidden");
+  $("newPasswordForm").classList.remove("hidden"); $("loginStatus").textContent="Defina sua nova senha.";
+  return;
+ }
  const email=session?.user?.email?.toLowerCase();
- if(session&&email===allowed){showDashboard();await load();}
+ if(session&&email===allowed){$("loginForm").classList.remove("hidden");$("resetPassword").classList.remove("hidden");$("newPasswordForm").classList.add("hidden");showDashboard();await load();}
  else if(session){await supabase.auth.signOut();showLogin("Conta sem autorização para acessar este painel.");}
- else showLogin();
+ else { $("loginForm").classList.remove("hidden");$("resetPassword").classList.remove("hidden");$("newPasswordForm").classList.add("hidden");showLogin(); }
 });
 const {data:{session}}=await supabase.auth.getSession();
 if(session?.user?.email?.toLowerCase()===allowed){showDashboard();await load();}
