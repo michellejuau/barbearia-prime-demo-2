@@ -1,92 +1,25 @@
-<!doctype html>
-<html lang="pt-BR">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#f7dce8"><title>Painel CredNova</title>
-<style>
-:root{--pink:#e84d91;--ink:#251a22;--muted:#74636d;--paper:#fffafd;--line:#f0dce6;--dark:#21151d}
-*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif}.wrap{width:min(1100px,calc(100% - 32px));margin:35px auto}.brand{font-size:24px;font-weight:900;margin-bottom:5px}.muted{color:var(--muted)}.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:24px;box-shadow:0 12px 35px #4a243a0b}.login{max-width:440px;margin:10vh auto}.field{margin:15px 0}label{display:block;font-weight:750;margin-bottom:6px}input{width:100%;padding:13px;border:1px solid #e5d5de;border-radius:10px;font:inherit}button{border:0;border-radius:11px;background:var(--pink);color:white;padding:12px 17px;font-weight:850;font:inherit;cursor:pointer}button.secondary{background:var(--dark)}button:disabled{opacity:.55;cursor:wait}.status{margin-top:14px;color:var(--muted);font-size:13px;white-space:pre-wrap}.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:24px 0}.tools{display:flex;gap:10px;flex-wrap:wrap}.tools input{width:min(300px,70vw)}.tablewrap{overflow:auto;background:white;border:1px solid var(--line);border-radius:15px}table{width:100%;border-collapse:collapse;min-width:850px}th,td{text-align:left;padding:12px 14px;border-bottom:1px solid var(--line);font-size:13px}th{background:#fff4f9;color:#75445d}tr:last-child td{border:0}.pill{display:inline-block;background:#f7dce8;border-radius:99px;padding:3px 8px;font-size:11px}.hidden{display:none}.topnote{font-size:13px;color:var(--muted)}@media(max-width:600px){.wrap{margin:20px auto}.card{padding:18px}}
-</style>
-</head>
-<body>
-<main class="wrap">
- <div class="brand">CredNova <span class="muted">/ Painel administrativo</span></div>
- <p class="topnote">Acesso restrito ao e-mail autorizado. Os dados dos interessados são confidenciais.</p>
- <section id="login" class="card login">
-  <h2>Entrar no painel</h2>
-  <p class="muted">Entre com seu e-mail administrativo e sua senha.</p>
-  <form id="loginForm"><div class="field"><label for="email">E-mail administrativo</label><input id="email" type="email" autocomplete="username" required value="michellewanessa35@gmail.com"></div><div class="field"><label for="password">Senha</label><input id="password" type="password" autocomplete="current-password" required placeholder="Digite sua senha"></div><button id="send" type="submit">Entrar</button></form>
-  <button id="resetPassword" class="secondary" type="button" style="margin-top:12px">Criar ou recuperar senha</button>
-  <div id="loginStatus" class="status"></div>
-  <form id="newPasswordForm" class="hidden"><div class="field"><label for="newPassword">Nova senha</label><input id="newPassword" type="password" autocomplete="new-password" minlength="8" required placeholder="Mínimo de 8 caracteres"></div><button type="submit">Salvar nova senha</button></form>
- </section>
- <section id="dashboard" class="hidden">
-  <div class="bar"><div><h2 style="margin:0">Interessados cadastrados</h2><div class="muted" id="count">Carregando...</div></div><div class="tools"><input id="search" placeholder="Buscar nome, telefone ou cidade"><button id="refresh" class="secondary">Atualizar</button><button id="csv">Exportar CSV</button><button id="logout" class="secondary">Sair</button></div></div>
-  <div class="tablewrap"><table><thead><tr><th>Data</th><th>Nome</th><th>WhatsApp</th><th>E-mail</th><th>Cidade/UF</th><th>Valor consultado</th><th>Status</th></tr></thead><tbody id="rows"><tr><td colspan="7">Carregando...</td></tr></tbody></table></div>
-  <p class="topnote">Exporte somente quando necessário e mantenha o arquivo protegido. Não solicite CPF, senhas ou dados bancários por este painel.</p>
- </section>
-</main>
-<script type="module">
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-const supabase = createClient("https://feajmkfmdqvtupzfrnvq.supabase.co","sb_publishable_tcxsFrngwB2CDtPMOuSRZw_-zDXcPZE");
-const allowed = "michellewanessa35@gmail.com";
-const $ = id => document.getElementById(id);
-let leads = [];
-function showLogin(message=""){ $("login").classList.remove("hidden"); $("dashboard").classList.add("hidden"); $("loginStatus").textContent=message; }
-function showDashboard(){ $("login").classList.add("hidden"); $("dashboard").classList.remove("hidden"); }
-$("loginForm").addEventListener("submit",async e=>{
- e.preventDefault(); const email=$("email").value.trim().toLowerCase(), password=$("password").value;
- if(email!==allowed){$("loginStatus").textContent="Este e-mail não está autorizado.";return;}
- $("send").disabled=true; $("loginStatus").textContent="Verificando acesso...";
- const {error}=await supabase.auth.signInWithPassword({email,password});
- $("send").disabled=false;
- $("loginStatus").textContent=error ? "Não foi possível entrar. Confira o e-mail e a senha." : "Acesso autorizado.";
-});
-$("resetPassword").addEventListener("click",async()=>{
- const email=$("email").value.trim().toLowerCase();
- if(email!==allowed){$("loginStatus").textContent="Este e-mail não está autorizado.";return;}
- $("resetPassword").disabled=true; $("loginStatus").textContent="Enviando instruções para criar ou recuperar sua senha...";
- const {error}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
- $("resetPassword").disabled=false;
- $("loginStatus").textContent=error ? "Não foi possível enviar: "+error.message : "Se o e-mail estiver cadastrado, você receberá as instruções para definir sua senha.";
-});
-$("newPasswordForm").addEventListener("submit",async e=>{
- e.preventDefault(); const password=$("newPassword").value;
- if(password.length<8){$("loginStatus").textContent="Use pelo menos 8 caracteres.";return;}
- const {error}=await supabase.auth.updateUser({password});
- if(error){$("loginStatus").textContent="Não foi possível salvar a senha: "+error.message;return;}
- $("newPasswordForm").classList.add("hidden"); $("loginStatus").textContent="Senha criada com sucesso. Agora você pode entrar com e-mail e senha.";
- await supabase.auth.signOut();
-});
-async function load(){
- $("rows").innerHTML="<tr><td colspan='7'>Carregando...</td></tr>";
- const {data,error}=await supabase.from("crednova_leads").select("id,created_at,name,phone,email,city,state,amount_range,status").order("created_at",{ascending:false}).limit(1000);
- if(error){$("rows").innerHTML="<tr><td colspan='7'>Erro ao carregar. Verifique se entrou pelo link enviado ao e-mail autorizado. "+error.message+"</td></tr>";return;}
- leads=data||[]; render();
-}
-function render(){
- const q=$("search").value.trim().toLowerCase();
- const filtered=leads.filter(x=>[x.name,x.phone,x.email,x.city,x.state,x.amount_range].join(" ").toLowerCase().includes(q));
- $("count").textContent=filtered.length+" cadastro(s) exibido(s) · "+leads.length+" no total carregado";
- $("rows").innerHTML=filtered.length?filtered.map(x=>{const d=new Date(x.created_at).toLocaleString("pt-BR");return "<tr><td>"+d+"</td><td>"+esc(x.name)+"</td><td>"+esc(x.phone)+"</td><td>"+esc(x.email||"—")+"</td><td>"+esc(x.city||"")+" / "+esc(x.state||"")+"</td><td>"+esc(x.amount_range||"—")+"</td><td><span class='pill'>"+esc(x.status||"novo")+"</span></td></tr>"}).join(""):"<tr><td colspan='7'>Nenhum cadastro encontrado.</td></tr>";
-}
-function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
-$("search").addEventListener("input",render); $("refresh").addEventListener("click",load);
-$("csv").addEventListener("click",()=>{const cols=["created_at","name","phone","email","city","state","amount_range","status"];const lines=[cols.join(";"),...leads.map(x=>cols.map(k=>'"'+String(x[k]??"").replace(/"/g,'""')+'"').join(";"))];const blob=new Blob(["\ufeff"+lines.join("\r\n")],{type:"text/csv;charset=utf-8"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="crednova-cadastros.csv";a.click();URL.revokeObjectURL(a.href);});
-$("logout").addEventListener("click",async()=>{await supabase.auth.signOut();showLogin("Você saiu do painel.");});
-supabase.auth.onAuthStateChange(async(event,session)=>{
- if(event==="PASSWORD_RECOVERY" && session){
-  $("login").classList.remove("hidden"); $("dashboard").classList.add("hidden");
-  $("loginForm").classList.add("hidden"); $("resetPassword").classList.add("hidden");
-  $("newPasswordForm").classList.remove("hidden"); $("loginStatus").textContent="Defina sua nova senha.";
-  return;
- }
- const email=session?.user?.email?.toLowerCase();
- if(session&&email===allowed){$("loginForm").classList.remove("hidden");$("resetPassword").classList.remove("hidden");$("newPasswordForm").classList.add("hidden");showDashboard();await load();}
- else if(session){await supabase.auth.signOut();showLogin("Conta sem autorização para acessar este painel.");}
- else { $("loginForm").classList.remove("hidden");$("resetPassword").classList.remove("hidden");$("newPasswordForm").classList.add("hidden");showLogin(); }
-});
-const {data:{session}}=await supabase.auth.getSession();
-if(session?.user?.email?.toLowerCase()===allowed){showDashboard();await load();}
-</script>
-</body></html>
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Painel MAX TURISMO</title><style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui;background:#f3f6fa;color:#10243b}.wrap{max-width:1100px;width:94%;margin:35px auto}.box{background:#fff;padding:25px;border-radius:18px;box-shadow:0 8px 30px #10243b12;margin:18px 0}h1{margin:0 0 8px}.muted{color:#66788a}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}label{font-size:13px;font-weight:700;display:block}input,select,textarea{width:100%;padding:12px;margin-top:6px;border:1px solid #d8e2ed;border-radius:10px;font:inherit}textarea{min-height:80px}.btn{border:0;background:#1769aa;color:white;padding:12px 18px;border-radius:25px;font-weight:800;cursor:pointer;margin:8px 8px 0 0}.btn.gray{background:#62758a}.btn.red{background:#b93345}.trip{border-bottom:1px solid #e6edf4;padding:15px 0}.hidden{display:none}@media(max-width:650px){.grid{grid-template-columns:1fr}}
+</style></head><body><main class="wrap"><h1>MAX TURISMO • Painel de excursões</h1><p class="muted">Área administrativa — acesso restrito ao e-mail autorizado.</p>
+<section class="box" id="login"><h2>Entrar</h2><p>Use seu e-mail de administradora e a senha cadastrada no Supabase Auth.</p><label>E-mail<input id="email" type="email" value="michellewanessa35@gmail.com"></label><label>Senha<input id="password" type="password" autocomplete="current-password"></label><button class="btn" id="loginBtn">Entrar no painel</button><button class="btn gray" id="resetBtn">Criar/recuperar senha por e-mail</button><p id="loginMsg"></p></section>
+<section class="box hidden" id="panel"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><h2>Cadastrar / editar excursão</h2><button class="btn gray" id="logout">Sair</button></div>
+<form id="form"><input type="hidden" id="id"><div class="grid">
+<label>Nome da excursão<input id="title" required></label><label>Destino<select id="destination"><option>Rio de Janeiro</option><option>Guarapari</option><option>Bahia</option></select></label>
+<label>Estado<input id="state" required placeholder="ES, RJ ou BA"></label><label>Status<select id="status"><option value="published">Publicada no site</option><option value="draft">Rascunho</option><option value="cancelled">Cancelada</option></select></label>
+<label>Data de saída<input id="departure_date" type="date"></label><label>Data de retorno<input id="return_date" type="date"></label><label>Horário de saída<input id="departure_time" placeholder="23:00"></label><label>Horário de retorno<input id="return_time" placeholder="18:00"></label>
+<label>Preço por pessoa (R$)<input id="price" type="number" min="0" step=".01" required></label><label>Sinal de reserva (R$)<input id="deposit" type="number" min="0" step=".01"></label><label>Capacidade total<input id="capacity" type="number" min="0"></label><label>Vagas disponíveis<input id="available_seats" type="number" min="0"></label>
+<label>Foto (URL)<input id="image_url" type="url" placeholder="https://..."></label><label>Pontos de embarque<input id="boarding_points" placeholder="Ipatinga, Inhapim, Caratinga"></label>
+<label>Hospedagem<textarea id="lodging_details"></textarea></label><label>Itens inclusos<textarea id="included_items"></textarea></label>
+<label style="grid-column:1/-1">Descrição<textarea id="description"></textarea></label></div><button class="btn" type="submit">Salvar excursão</button><button class="btn gray" type="button" id="clear">Nova excursão / limpar</button><p id="saveMsg"></p></form><h2>Excursões cadastradas</h2><div id="items">Carregando…</div></section></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script>
+const db=window.supabase.createClient('https://feajmkfmdqvtupzfrnvq.supabase.co','sb_publishable_tcxsFrngwB2CDtPMOuSRZw_-zDXcPZE');const $=id=>document.getElementById(id);const adminEmail='michellewanessa35@gmail.com';const fields=['title','destination','state','status','departure_date','return_date','departure_time','return_time','price','deposit','capacity','available_seats','image_url','boarding_points','lodging_details','included_items','description'];let rows=[];
+async function verify(){const{data:{session}}=await db.auth.getSession();if(session&&session.user.email.toLowerCase()===adminEmail)open();else if(session)await db.auth.signOut()}
+function open(){$('login').classList.add('hidden');$('panel').classList.remove('hidden');load()}
+$('loginBtn').onclick=async()=>{const{data,error}=await db.auth.signInWithPassword({email:$('email').value,password:$('password').value});$('loginMsg').textContent=error?error.message:'Login efetuado.';if(!error){if(data.user.email.toLowerCase()===adminEmail)open();else{$('loginMsg').textContent='E-mail sem permissão administrativa.';await db.auth.signOut()}}};
+$('resetBtn').onclick=async()=>{const{error}=await db.auth.resetPasswordForEmail(adminEmail,{redirectTo:location.origin+location.pathname});$('loginMsg').textContent=error?'Erro: '+error.message:'Se o e-mail estiver cadastrado, receberá instruções para criar/recuperar a senha.'};
+$('logout').onclick=async()=>{await db.auth.signOut();$('panel').classList.add('hidden');$('login').classList.remove('hidden')};
+$('form').onsubmit=async e=>{e.preventDefault();const row={};fields.forEach(f=>row[f]=$(f).value||null);['price','deposit','capacity','available_seats'].forEach(f=>row[f]=Number(row[f]||0));row.updated_at=new Date().toISOString();const q=$('id').value?db.from('max_turismo_excursions').update(row).eq('id',$('id').value):db.from('max_turismo_excursions').insert(row);const{error}=await q;$('saveMsg').textContent=error?error.message:'Excursão salva!';if(!error){clearForm();load()}};
+function clearForm(){$('form').reset();$('id').value='';$('saveMsg').textContent=''}$('clear').onclick=clearForm;
+async function load(){const{data,error}=await db.from('max_turismo_excursions').select('*').order('departure_date',{ascending:true});if(error){$('items').textContent=error.message;return}rows=data||[];$('items').innerHTML=rows.map(x=>'<div class="trip"><strong>'+esc(x.title)+'</strong> — '+esc(x.destination)+' / '+esc(x.status)+'<br><small>R$ '+x.price+' • '+(x.available_seats??0)+' vagas</small><br><button class="btn gray" onclick="editItem(\''+x.id+'\')">Editar</button><button class="btn red" onclick="deleteItem(\''+x.id+'\')">Excluir</button></div>').join('')||'Nenhuma excursão cadastrada.'}
+window.editItem=id=>{const x=rows.find(r=>r.id===id);fields.forEach(f=>$(f).value=x[f]??'');$('id').value=x.id;window.scrollTo({top:0,behavior:'smooth'})};window.deleteItem=async id=>{if(!confirm('Excluir esta excursão?'))return;const{error}=await db.from('max_turismo_excursions').delete().eq('id',id);if(error)alert(error.message);else load()};function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}verify();
+</script></body></html>
